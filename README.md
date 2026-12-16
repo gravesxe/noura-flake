@@ -14,7 +14,7 @@ No install needed:
 nix run github:gravesxe/noura-flake
 ```
 
-The first run compiles Noura, which takes a while. See [Build time](#build-time).
+Nix offers to use the binary cache for this flake. Answer `y` to download Noura prebuilt instead of compiling it. See [Binary cache](#binary-cache).
 
 ## Packages
 
@@ -95,7 +95,7 @@ Or use the overlay, which adds `pkgs.noura`:
 }
 ```
 
-With `inputs.nixpkgs.follows`, the package is built against your nixpkgs, so the result differs from the one CI built. The overlay always builds against your nixpkgs.
+With `inputs.nixpkgs.follows`, or with the overlay, Noura is built against your nixpkgs, so it won't come from the [binary cache](#binary-cache).
 
 ### 3. Rebuild
 
@@ -133,9 +133,22 @@ nix profile upgrade --all         # update
 nix profile remove <name>         # uninstall
 ```
 
-## Build time
+## Binary cache
 
-Noura is a large Rust app. It also builds the transcribe.cpp speech library and the rav1d AV1 decoder from source. Expect the first build to take a while. There's no binary cache yet.
+CI builds every version for both systems and pushes it to [noura-flake.cachix.org](https://noura-flake.cachix.org). Without the cache, Nix compiles Noura from source, which takes a while: it's a large Rust app that also builds the transcribe.cpp speech library and the rav1d AV1 decoder.
+
+On NixOS, add the cache to your configuration:
+
+```nix
+nix.settings = {
+  extra-substituters = [ "https://noura-flake.cachix.org" ];
+  extra-trusted-public-keys = [ "noura-flake.cachix.org-1:5uvOWd//yAkuAK2Ep1ll3ff59hfHgOlYWlmSu3mne+0=" ];
+};
+```
+
+On other systems, run `nix run nixpkgs#cachix -- use noura-flake`, or add the same two settings to `/etc/nix/nix.conf`.
+
+The cache only has builds made against this flake's own nixpkgs. If you set `inputs.nixpkgs.follows = "nixpkgs"` or use the overlay, Noura is built against your nixpkgs and won't be in the cache, so it compiles locally. Leave out `follows` to use the cache.
 
 ## Limitations
 
@@ -162,10 +175,7 @@ nix run nixpkgs#nix-update -- --flake noura --version-regex '^v(\d+\.\d+\.\d+)$'
 
 ### Binary cache
 
-CI can push builds to [Cachix](https://www.cachix.org/). It's off until you configure it:
-
-1. Create a cache on Cachix and a write token for it.
-2. In the repo's **Settings → Secrets and variables → Actions**, add the variable `CACHIX_CACHE` (the cache name) and the secret `CACHIX_AUTH_TOKEN` (the token).
+CI pushes builds to Cachix when the `CACHIX_CACHE` variable (the cache name) and the `CACHIX_AUTH_TOKEN` secret (a write token) are set under **Settings → Secrets and variables → Actions**. In a fork without them, CI still builds but pushes nothing. Change the cache in `flake.nix`'s `nixConfig` to your own.
 
 ### Running the workflows in a fork
 

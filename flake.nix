@@ -1,6 +1,15 @@
 {
   description = "Noura, the open workspace for humans and AI (local-first notes, tasks and projects)";
 
+  # Offers the binary cache to `nix run` / `nix build` on this flake. Nix asks before using
+  # it unless you're a trusted user; see the README for adding it permanently.
+  nixConfig = {
+    extra-substituters = [ "https://noura-flake.cachix.org" ];
+    extra-trusted-public-keys = [
+      "noura-flake.cachix.org-1:5uvOWd//yAkuAK2Ep1ll3ff59hfHgOlYWlmSu3mne+0="
+    ];
+  };
+
   inputs = {
     nixpkgs = {
       url = "github:NixOS/nixpkgs/nixos-unstable";
