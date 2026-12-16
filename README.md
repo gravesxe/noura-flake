@@ -157,7 +157,7 @@ Noura is a large Rust app. It also builds the transcribe.cpp speech library and 
 To update by hand:
 
 ```sh
-nix run nixpkgs#nix-update -- --flake noura
+nix run nixpkgs#nix-update -- --flake noura --version-regex '^v(\d+\.\d+\.\d+)$'
 ```
 
 ### Binary cache

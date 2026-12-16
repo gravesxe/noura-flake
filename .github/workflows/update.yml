@@ -23,8 +23,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: cachix/install-nix-action@v31
 
+      # Upstream also tags toolchain releases (toolchains-1, ...), so only take vX.Y.Z
       - name: Update
-        run: nix run nixpkgs#nix-update -- --flake noura
+        run: nix run nixpkgs#nix-update -- --flake noura --version-regex '^v(\d+\.\d+\.\d+)$'
 
       - id: diff
         run: |

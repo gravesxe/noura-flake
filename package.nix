@@ -147,7 +147,13 @@ rustPlatform.buildRustPackage (finalAttrs: {
     patchelf --add-rpath ${lib.makeLibraryPath runtimeLibs} "$bin"
   '';
 
-  passthru.updateScript = nix-update-script { };
+  # Upstream also tags toolchain releases (toolchains-1, ...), so only take vX.Y.Z
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex"
+      "^v(\\d+\\.\\d+\\.\\d+)$"
+    ];
+  };
 
   meta = {
     description = "The open workspace for humans and AI. Local-first notes, tasks, and projects in markdown files. Everything is a plugin";
