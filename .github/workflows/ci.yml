@@ -1,0 +1,71 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  # The update workflow calls this after it commits a new version. Its push uses
+  # GITHUB_TOKEN, which doesn't trigger other workflows on its own.
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: cachix/install-nix-action@v31
+
+      - name: Evaluate the flake
+        run: nix flake check --no-build --all-systems
+
+      - name: Check formatting
+        run: nix fmt -- --ci
+
+  # Builds (and runs upstream's tests) on both systems. The Cachix steps only run once
+  # the CACHIX_CACHE variable is set, so the workflow works before a cache exists.
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            system: x86_64-linux
+          - runner: ubuntu-24.04-arm
+            system: aarch64-linux
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: cachix/install-nix-action@v31
+      - uses: cachix/cachix-action@v16
+        if: vars.CACHIX_CACHE != ''
+        with:
+          name: ${{ vars.CACHIX_CACHE }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Build
+        run: nix build -L .#packages.${{ matrix.system }}.noura
+
+      # The app can't be launched without a display. Check the parts that a missing
+      # library or a bad install would break instead.
+      - name: Check the output
+        run: |
+          test -x result/bin/noura
+          test -f result/share/applications/noura.desktop
+          test -f result/share/icons/hicolor/256x256/apps/noura.png
+          rpath=$(nix run nixpkgs#patchelf -- --print-rpath result/bin/.noura-wrapped)
+          for lib in wayland libxkbcommon vulkan-loader libayatana-appindicator; do
+            grep -q -- "-$lib-" <<<"$rpath" || { echo "RUNPATH lacks $lib" >&2; exit 1; }
+          done
