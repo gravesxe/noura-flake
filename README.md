@@ -22,9 +22,28 @@ Supported systems: `x86_64-linux`, `aarch64-linux`.
 
 | Output | Contents |
 | --- | --- |
-| `packages.<system>.noura` (also `default`) | Noura, latest release |
+| `packages.<system>.noura` (also `default`) | Noura, latest release, with its first-party plugins |
+| `packages.<system>.noura-minimal` | Noura without the first-party plugins |
 | `overlays.default` | Adds `pkgs.noura` |
 | `apps.<system>.default` | Runs `noura`, for `nix run` |
+
+## Plugins
+
+Noura's tasks, projects, calendar, AI, dictation and transcription features are first-party plugins: `ai`, `calendar`, `dictation`, `projects`, `tasks` and `transcription`. The `noura` package ships all six, and Noura installs them at launch with everything they ask for approved. To ship fewer, override `plugins`:
+
+```nix
+# Only Tasks and Calendar
+(inputs.noura.packages.${pkgs.stdenv.hostPlatform.system}.noura.override {
+  plugins = [ "tasks" "calendar" ];
+})
+```
+
+`plugins = [ ]` is the same as `noura-minimal`. The overlay's `pkgs.noura` takes the same override.
+
+- **Noura itself doesn't rebuild.** Every choice of plugins uses the same Noura build, from the binary cache, and builds only the plugins you pick, which takes about a minute.
+- **Some plugins use others.** Projects calls Tasks, and Transcription calls Tasks and Projects. Leave one out and those features don't work.
+- **Leaving a plugin out doesn't uninstall it.** Noura keeps its own copy of each plugin it installed. Uninstall one in Settings > Plugins.
+- **AI, Dictation and Transcription need setup in Noura.** AI needs a provider in Settings, and Dictation and Transcription download a speech model.
 
 ## Requirements
 
@@ -163,14 +182,16 @@ The cache only has builds made against this flake's own nixpkgs. If you set `inp
 | File | Purpose |
 | --- | --- |
 | `flake.nix` | Exposes the package, overlay, app and formatter for each system. |
-| `package.nix` | Builds Noura with `rustPlatform.buildRustPackage`. Adds the desktop entry, icons and the runtime library path. |
+| `package.nix` | Builds Noura with `rustPlatform.buildRustPackage`. Adds the desktop entry, icons and the runtime library path. This is `noura-minimal`, and what `nix-update` updates. |
+| `plugins.nix` | Builds the chosen first-party plugins as WebAssembly components, as upstream's `scripts/build-shipped-plugins.sh` does, with a `wasm32-wasip2` Rust toolchain from [rust-overlay](https://github.com/oxalica/rust-overlay). It reuses the app's source and vendored crates. |
+| `with-plugins.nix` | `noura`: copies Noura's binary, wraps it as `package.nix` does, and puts the plugins in `lib/.noura-wrapped/plugins`. Noura finds the plugins it ships from its executable's real path, so they can't be symlinked onto `noura-minimal`. Copying the binary keeps Noura from rebuilding when the plugins change. |
 | `.github/workflows/ci.yml` | On every push and PR: evaluates the flake for both systems, checks formatting, then builds on x86_64 and arm64 runners and checks the output. |
-| `.github/workflows/update.yml` | Daily, runs `nix-update` to bump the version and hashes in `package.nix`. If anything changed, it builds the new version and commits it, then runs `ci.yml` on that commit. A keepalive job adds an empty commit when the last commit is over 45 days old, because GitHub turns off scheduled workflows in a public repo after 60 days without activity. |
+| `.github/workflows/update.yml` | Daily, runs `nix-update` to bump the version and hashes in `package.nix`. If anything changed, it updates the `rust-overlay` input, builds the new version and commits it, then runs `ci.yml` on that commit. A keepalive job adds an empty commit when the last commit is over 45 days old, because GitHub turns off scheduled workflows in a public repo after 60 days without activity. |
 
 To update by hand:
 
 ```sh
-nix run nixpkgs#nix-update -- --flake noura --version-regex '^v(\d+\.\d+\.\d+)$'
+nix run nixpkgs#nix-update -- --flake noura-minimal --version-regex '^v(\d+\.\d+\.\d+)$'
 ```
 
 ### Binary cache

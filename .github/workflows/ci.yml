@@ -65,6 +65,11 @@ jobs:
           test -x result/bin/noura
           test -f result/share/applications/noura.desktop
           test -f result/share/icons/hicolor/256x256/apps/noura.png
+          # The first-party plugins, where Noura looks for the ones it ships.
+          for id in ai calendar dictation projects tasks transcription; do
+            test -f "result/lib/.noura-wrapped/plugins/$id/plugin.toml" || { echo "missing plugin $id" >&2; exit 1; }
+            test -f "result/lib/.noura-wrapped/plugins/$id/${id}_plugin.wasm" || { echo "missing component for $id" >&2; exit 1; }
+          done
           rpath=$(nix run nixpkgs#patchelf -- --print-rpath result/bin/.noura-wrapped)
           for lib in wayland libxkbcommon vulkan-loader libayatana-appindicator; do
             grep -q -- "-$lib-" <<<"$rpath" || { echo "RUNPATH lacks $lib" >&2; exit 1; }

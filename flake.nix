@@ -14,12 +14,32 @@
     nixpkgs = {
       url = "github:NixOS/nixpkgs/nixos-unstable";
     };
+    # A Rust toolchain with the wasm32-wasip2 target, for the first-party
+    # plugins. Only they use it; Noura itself builds with nixpkgs' Rust.
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      rust-overlay,
+    }:
     let
       inherit (nixpkgs) lib;
+
+      # Noura with its first-party plugins, all by default. Override `plugins`
+      # to ship fewer: noura.override { plugins = [ "tasks" "calendar" ]; },
+      # or [ ] for Noura alone. Either way Noura itself is the same build.
+      nouraFor =
+        pkgs:
+        pkgs.callPackage ./with-plugins.nix {
+          noura = pkgs.callPackage ./package.nix { };
+          rust-bin = rust-overlay.lib.mkRustBin { } pkgs;
+        };
 
       supportedSystems = [
         "x86_64-linux"
@@ -31,16 +51,18 @@
       packages = forAllSystems (
         system:
         let
-          noura = nixpkgs.legacyPackages.${system}.callPackage ./package.nix { };
+          noura = nouraFor nixpkgs.legacyPackages.${system};
         in
         {
           inherit noura;
+          # Noura without its first-party plugins. nix-update updates this one.
+          noura-minimal = noura.noura;
           default = noura;
         }
       );
 
       overlays.default = final: _prev: {
-        noura = final.callPackage ./package.nix { };
+        noura = nouraFor final;
       };
 
       apps = forAllSystems (system: {

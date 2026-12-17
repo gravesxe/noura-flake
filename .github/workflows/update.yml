@@ -25,11 +25,17 @@ jobs:
 
       # Upstream also tags toolchain releases (toolchains-1, ...), so only take vX.Y.Z
       - name: Update
-        run: nix run nixpkgs#nix-update -- --flake noura --version-regex '^v(\d+\.\d+\.\d+)$'
+        run: nix run nixpkgs#nix-update -- --flake noura-minimal --version-regex '^v(\d+\.\d+\.\d+)$'
 
       - id: diff
         run: |
           if [[ -n "$(git status --porcelain package.nix)" ]]; then echo changed=true >> "$GITHUB_OUTPUT"; else echo changed=false >> "$GITHUB_OUTPUT"; fi
+
+      # The plugins build with rust-overlay's latest stable Rust, so a new
+      # release that needs a newer Rust gets it.
+      - name: Update rust-overlay
+        if: steps.diff.outputs.changed == 'true'
+        run: nix flake update rust-overlay
 
       - name: Build
         if: steps.diff.outputs.changed == 'true'
