@@ -49,17 +49,17 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "noura";
-  version = "0.4.9";
+  version = "0.5.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "lobbystack";
     repo = "noura";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-zTcuCfRBqiNoua/cVFhsexaw0sceciBHpW3zxINUJvA=";
+    hash = "sha256-JyoruqTD3G45b/CqxFjYDeuhY38n91Lul2kqPOMbrjk=";
   };
 
-  cargoHash = "sha256-ZFJH0cGkPFgsJcYTkKjdGfSa4DsHlwSfC9oyVT+XRzk=";
+  cargoHash = "sha256-jrw/tQxaHEl1gk3wXa+kra+BxM8b/WJawCYZdRFLfns=";
 
   nativeBuildInputs = [
     # transcribe-cpp-sys builds its C++ library with cmake from a build script
